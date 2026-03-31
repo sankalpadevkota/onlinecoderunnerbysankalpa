@@ -1,0 +1,44 @@
+{
+  "entities": {
+    "ProblemReport": {
+      "title": "Problem Report",
+      "description": "A user-submitted report about a problem in the IDE.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "The UID of the user who submitted the report."
+        },
+        "description": {
+          "type": "string",
+          "description": "The detailed description of the problem."
+        },
+        "code": {
+          "type": "string",
+          "description": "The code snippet associated with the problem (optional)."
+        },
+        "language": {
+          "type": "string",
+          "description": "The language of the code snippet."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the report was submitted."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "reviewed", "resolved"],
+          "description": "The current status of the report."
+        }
+      },
+      "required": ["uid", "description", "timestamp", "status"]
+    }
+  },
+  "firestore": {
+    "/problem_reports/{reportId}": {
+      "schema": "ProblemReport",
+      "description": "Collection of problem reports submitted by users."
+    }
+  }
+}

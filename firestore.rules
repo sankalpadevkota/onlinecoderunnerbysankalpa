@@ -1,0 +1,75 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: problem_reports
+    // Document ID: auto-generated
+    // Fields:
+    //   - uid: string (required, immutable) - The UID of the user who submitted the report.
+    //   - description: string (required, min 1, max 5000) - The detailed description of the problem.
+    //   - code: string (optional, max 50000) - The code snippet associated with the problem.
+    //   - language: string (optional, max 50) - The language of the code snippet.
+    //   - timestamp: timestamp (required, immutable) - The time the report was submitted.
+    //   - status: string (required, enum: ['pending', 'reviewed', 'resolved']) - The current status of the report.
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "sankalpa2122@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidProblemReport(data) {
+      return data.keys().hasAll(['uid', 'description', 'timestamp', 'status']) &&
+             data.keys().hasOnly(['uid', 'description', 'code', 'language', 'timestamp', 'status']) &&
+             data.uid is string && data.uid.size() > 0 &&
+             data.description is string && data.description.size() > 0 && data.description.size() <= 5000 &&
+             (!('code' in data) || (data.code is string && data.code.size() <= 50000)) &&
+             (!('language' in data) || (data.language is string && data.language.size() <= 50)) &&
+             data.timestamp is timestamp &&
+             data.status in ['pending', 'reviewed', 'resolved'];
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /problem_reports/{reportId} {
+      // Users can read their own reports, admins can read all
+      allow read: if isAuthenticated() && (isOwner(resource.data.uid) || isAdmin());
+      
+      // Any authenticated user can create a report for themselves
+      allow create: if isAuthenticated() && 
+                      isValidProblemReport(request.resource.data) && 
+                      request.resource.data.uid == request.auth.uid &&
+                      request.resource.data.status == 'pending';
+      
+      // Only admins can update status or other fields
+      allow update: if isAdmin() && isValidProblemReport(request.resource.data);
+      
+      // No one can delete reports (for audit trail)
+      allow delete: if false;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && request.resource.data.role == 'user';
+      allow update: if isAdmin();
+    }
+  }
+}
